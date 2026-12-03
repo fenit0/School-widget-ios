@@ -1,0 +1,47 @@
+name: Build iOS IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack iOS project
+        run: unzip -o ScheduleDeskWidgetIOS.zip
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned .app
+        run: |
+          xcodebuild \
+            -project ScheduleDeskWidget.xcodeproj \
+            -scheme ScheduleDeskWidget \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package .ipa
+        run: |
+          rm -rf Payload ScheduleDeskWidget.ipa
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/ScheduleDeskWidget.app Payload/
+          zip -r ScheduleDeskWidget.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScheduleDeskWidget-IPA
+          path: ScheduleDeskWidget.ipa
